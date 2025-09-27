@@ -1,0 +1,295 @@
+import base64, datetime, zipfile, os
+
+# Re-create iOS-safe HTML and zip it
+logo_path = "/mnt/data/CBC8F4D0-A577-4219-927B-11FA00A670C4.jpeg"
+with open(logo_path, "rb") as f:
+    b64 = base64.b64encode(f.read()).decode("ascii")
+data_uri = f"data:image/jpeg;base64,{b64}"
+now = datetime.datetime.utcnow().isoformat()
+
+html = f"""<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>СТРАТЕГИЯ КАПИТАЛА — офлайн калькулятор (iOS fix)</title>
+  <style>
+    :root {{ --bg:#0a0c14; --panel:#0f1320; --card:#12162a; --muted:#9aa3be; --text:#f5f7ff; --accent:#c5a15b; --border:#26314a; --link:#9fc2ff; }}
+    *{{box-sizing:border-box}}
+    body{{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,Inter,system-ui,Segoe UI,Roboto,Ubuntu,Arial,sans-serif}}
+    header{{position:sticky;top:0;z-index:10;display:flex;gap:14px;align-items:center;justify-content:space-between;padding:16px 20px;background:var(--panel);border-bottom:1px solid var(--border)}}
+    .brand{{display:flex;gap:12px;align-items:center}}
+    .brand img{{width:52px;height:52px;border-radius:8px;object-fit:cover;background:#000}}
+    .brand h1{{margin:0;font-size:20px;letter-spacing:.3px}}
+    .meta{{color:var(--muted);font-size:13px}}
+    .meta a{{color:var(--link);text-decoration:none}} .meta a:hover{{text-decoration:underline}}
+    .wrap{{display:grid;grid-template-columns:380px 1fr;gap:20px;padding:20px}}
+    .card{{background:linear-gradient(180deg,#12162a 0%,#0f1324 100%);border:1px solid var(--border);border-radius:16px;padding:16px}}
+    h2{{margin:0 0 10px;font-size:16px}}
+    label{{display:block;margin:10px 0 6px;font-weight:600}}
+    input,select,button{{width:100%;padding:12px;border-radius:10px;border:1px solid var(--border);background:#0b0f1d;color:var(--text);outline:none;font-size:16px}}
+    input:focus,select:focus{{border-color:var(--accent);box-shadow:0 0 0 3px rgba(197,161,91,.18)}}
+    .row{{display:grid;grid-template-columns:1fr 1fr;gap:10px}}
+    .row3{{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}}
+    .btn{{background:var(--accent);color:#0a0c14;font-weight:800;border:none;cursor:pointer}}
+    .btn.ghost{{background:transparent;border:1px solid var(--border);color:var(--text)}}
+    .btn.full{{width:100%}}
+    .muted{{color:var(--muted);font-size:13px}}
+    .grid4{{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}}
+    .sum{{font-size:24px;font-weight:800}}
+    table{{width:100%;border-collapse:collapse}}
+    th,td{{padding:10px;border-bottom:1px solid var(--border);text-align:right;font-variant-numeric:tabular-nums;font-size:16px}}
+    th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){{text-align:left}}
+    canvas{{width:100% !important;height:360px !important;background:#0b0f1d;border:1px solid var(--border);border-radius:12px}}
+    .notice{{background:#0b0f1d;border:1px dashed var(--border);border-radius:12px;padding:10px;color:var(--muted)}}
+    footer{{padding:20px;margin-top:10px;border-top:1px solid var(--border);background:#0f1320;color:var(--muted)}}
+    .contacts a{{color:var(--link);margin-right:18px;text-decoration:none}} .contacts a:hover{{text-decoration:underline}}
+    @media (max-width:980px){{.wrap{{grid-template-columns:1fr}} .sum{{font-size:26px}} }}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="{data_uri}" alt="логотип">
+      <div>
+        <h1>СТРАТЕГИЯ КАПИТАЛА</h1>
+        <div class="meta">создатель Roman Struzhuk · <a href="https://t.me/rstruzhuk" target="_blank">@rstruzhuk</a></div>
+      </div>
+    </div>
+    <div class="meta">офлайн‑калькулятор</div>
+  </header>
+
+  <div class="wrap">
+    <aside class="card">
+      <h2>Параметры</h2>
+      <div class="row">
+        <div>
+          <label>Стартовый капитал</label>
+          <input id="startCapital" type="number" value="0" min="0" step="0.01" inputmode="decimal">
+        </div>
+        <div>
+          <label>Ежемесячный взнос</label>
+          <input id="monthlyContribution" type="number" value="100000" min="0" step="0.01" inputmode="decimal">
+        </div>
+      </div>
+      <div class="row3">
+        <div>
+          <label>Срок, лет</label>
+          <input id="years" type="number" value="10" min="1" max="60" step="1" inputmode="numeric">
+        </div>
+        <div></div>
+        <div></div>
+      </div>
+
+      <div class="card" style="margin:12px 0; padding:12px;">
+        <div class="muted">Ставки и капитализация</div>
+        <div class="row">
+          <div>
+            <label>Тип годовой ставки</label>
+            <select id="annualType">
+              <option value="nominal" selected>Номинальная</option>
+              <option value="effective">Эффективная</option>
+            </select>
+            <div class="muted">Номинальная — указанная годовая без учета периода начисления. Эффективная — реальная годовая с учетом капитализации.</div>
+          </div>
+          <div>
+            <label>Годовая ставка, %</label>
+            <input id="annualRate" type="number" value="50" step="0.0001" inputmode="decimal">
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>Месячная ставка, % (override)</label>
+            <input id="monthlyRate" type="number" placeholder="оставь пустым" inputmode="decimal">
+            <div class="muted">Если заполнить — пересиливает годовую. Используется как фиксированная месячная доходность.</div>
+          </div>
+          <div>
+            <label>Дневная ставка, % (override)</label>
+            <input id="dailyRate" type="number" placeholder="оставь пустым" inputmode="decimal">
+            <div class="muted">Если заполнить — принимается как фиксированная дневная доходность. Месячная и годовая пересчитаются.</div>
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>Капитализация</label>
+            <select id="compounding">
+              <option value="monthly" selected>Ежемесячно</option>
+              <option value="daily">Ежедневно</option>
+            </select>
+            <div class="muted">Ежемесячная — проценты раз в месяц на текущий капитал. Ежедневная — проценты каждый день, эффект сильнее.</div>
+          </div>
+          <div>
+            <label>Реинвестирование</label>
+            <select id="reinvest">
+              <option value="yes" selected>проценты в капитал</option>
+              <option value="no">проценты выводить</option>
+            </select>
+            <div class="muted">Реинвестирование — начисленные проценты добавляются к капиталу и тоже начинают работать.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row">
+        <button class="btn full" id="runBtn">Посчитать</button>
+        <button class="btn ghost full" id="exportCsvBtn">Экспорт CSV</button>
+      </div>
+    </aside>
+
+    <main class="card">
+      <div class="grid4">
+        <div class="card"><div class="muted">Баланс к концу периода</div><div id="finalSum" class="sum">0 ₽</div></div>
+        <div class="card"><div class="muted">Всего внесено</div><div id="totalDeposits" class="sum">0 ₽</div></div>
+        <div class="card"><div class="muted">Получено процентов</div><div id="totalInterest" class="sum">0 ₽</div></div>
+        <div class="card"><div class="muted">Эффективная годовая</div><div id="effApr" class="sum">0%</div></div>
+      </div>
+
+      <div class="notice" style="margin-top:10px;">График работает офлайн. Масштаб подстраивается автоматически. Взнос вносится 1‑го числа каждого месяца.</div>
+      <canvas id="chart" width="1000" height="360"></canvas>
+
+      <div class="notice" style="margin-top:10px;">Таблица: период, взнос, проценты за период, баланс.</div>
+      <div style="max-height:420px; overflow:auto; border:1px solid var(--border); border-radius:12px; margin-top:10px;">
+        <table id="table">
+          <thead><tr><th>#</th><th>Период</th><th>Взнос, ₽</th><th>Проценты за период, ₽</th><th>Баланс, ₽</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <footer>
+    <div class="contacts">
+      <strong>Контакты:</strong>
+      <a href="https://t.me/Struzhukcapital" target="_blank">Телеграм канал</a>
+      <a href="https://t.me/rstruzhuk" target="_blank">@rstruzhuk</a>
+      <a href="https://instagram.com/rstruzhuk" target="_blank">Инстаграм</a>
+    </div>
+  </footer>
+
+  <script>
+    const $ = (id)=>document.getElementById(id);
+
+    // iOS-safe money formatter
+    function fmtMoney(n) {{
+      const num = Number(n);
+      if (!isFinite(num)) return '0';
+      try {{ return num.toLocaleString('ru-RU', {{ maximumFractionDigits: 2 }}); }}
+      catch (e) {{ const parts = Math.round(num * 100) / 100; return String(parts).replace(/\\B(?=(\\d{{3}})+(?!\\d))/g, ' '); }}
+    }}
+
+    function safeParseFloat(v, def=0) {{ const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : def; }}
+
+    function getRates(){{
+      const annualType = $('annualType').value;
+      const annualRate = safeParseFloat($('annualRate').value, 0) / 100;
+      const mOverride = safeParseFloat($('monthlyRate').value, NaN);
+      const dOverride = safeParseFloat($('dailyRate').value, NaN);
+      let rM, rD, rEff;
+      if(!isNaN(mOverride)){{ rM=mOverride/100; rD=Math.pow(1+rM,1/30)-1; rEff=Math.pow(1+rM,12)-1; }}
+      else if(!isNaN(dOverride)){{ rD=dOverride/100; rM=Math.pow(1+rD,30)-1; rEff=Math.pow(1+rD,365)-1; }}
+      else{{ if(annualType==='nominal'){{ rM=annualRate/12; rD=annualRate/365; rEff=Math.pow(1+rM,12)-1; }} else {{ rEff=annualRate; rM=Math.pow(1+rEff,1/12)-1; rD=Math.pow(1+rEff,1/365)-1; }} }}
+      return {{ rM, rD, rEff }};
+    }}
+
+    function simulate(){{
+      const startCapital = safeParseFloat($('startCapital').value, 0);
+      const P = safeParseFloat($('monthlyContribution').value, 0);
+      const years = Math.max(1, parseInt($('years').value || '10', 10));
+      const comp = $('compounding').value; // monthly/daily
+      const reinvest = $('reinvest').value==='yes';
+      const {{ rM, rD, rEff }} = getRates();
+
+      let capital = startCapital, interestPayout = 0, totalDeposits = startCapital;
+      const start = new Date(); start.setHours(0,0,0,0); start.setDate(1);
+      const end = new Date(start); end.setFullYear(end.getFullYear()+years);
+
+      let labels=[], data=[], rows=[]; let idx=0;
+      function row(label,dep,intr,bal){{ rows.push({{idx:++idx,label,deposit:dep||0,interest:intr||0,balance:bal||0}}); labels.push(label); data.push(bal||0); }}
+
+      if(comp==='monthly'){{
+        let d=new Date(start);
+        while(d<end){{
+          const label=new Date(d.getFullYear(),d.getMonth(),1).toLocaleDateString('ru-RU',{{year:'numeric',month:'2-digit'}});
+          let dep=P, intr=0;
+          capital += P; totalDeposits += P;
+          intr = capital * (isFinite(rM)?rM:0);
+          if(reinvest) capital += intr; else interestPayout += intr;
+          row(label,dep,intr,capital);
+          d = new Date(d.getFullYear(), d.getMonth()+1, 1);
+        }}
+      }} else {{
+        let d=new Date(start); let month=d.getMonth(); let dep=0, intr=0;
+        while(d<end){{
+          if(d.getDate()===1){{ capital += P; totalDeposits += P; dep += P; }}
+          const interest = capital * (isFinite(rD)?rD:0);
+          if(reinvest) capital += interest; else interestPayout += interest;
+          intr += interest;
+          const next=new Date(d); next.setDate(d.getDate()+1);
+          if(next.getMonth()!==month){{
+            const label=new Date(d.getFullYear(),d.getMonth(),1).toLocaleDateString('ru-RU',{{year:'numeric',month:'2-digit'}});
+            row(label,dep,intr,capital); dep=0; intr=0; month=next.getMonth();
+          }}
+          d=next;
+        }}
+      }}
+
+      const tbody = document.querySelector('#table tbody'); tbody.innerHTML='';
+      rows.forEach(r=>{{ const tr=document.createElement('tr'); tr.innerHTML=`<td>${{r.idx}}</td><td>${{r.label}}</td><td>${{fmtMoney(r.deposit)}}</td><td>${{fmtMoney(r.interest)}}</td><td>${{fmtMoney(r.balance)}}</td>`; tbody.appendChild(tr); }});
+
+      const finalSum = isFinite(capital) ? capital : 0;
+      const totDep = isFinite(totalDeposits) ? totalDeposits : 0;
+      const totInt = reinvest ? (finalSum - totDep) : (isFinite(interestPayout) ? interestPayout : 0);
+      const effApr = (Math.pow(1 + (isFinite(rM)?rM:0), 12) - 1);
+
+      document.getElementById('finalSum').textContent = fmtMoney(finalSum) + ' ₽';
+      document.getElementById('totalDeposits').textContent = fmtMoney(totDep) + ' ₽';
+      document.getElementById('totalInterest').textContent = fmtMoney(totInt) + ' ₽';
+      document.getElementById('effApr').textContent = (isFinite(effApr) ? (effApr*100).toFixed(2) : '0.00') + '%';
+
+      drawChart(labels, data);
+    }}
+
+    function drawChart(labels, data){{
+      const c=document.getElementById('chart'), ctx=c.getContext('2d'), W=c.width, H=c.height;
+      ctx.clearRect(0,0,W,H);
+      const pad=40, x0=pad, y0=H-pad, x1=W-pad, y1=20;
+      ctx.strokeStyle='#2a3552'; ctx.lineWidth=1.5;
+      ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x0,y1); ctx.lineTo(x1,y1); ctx.stroke();
+      if(!data.length) return;
+      const min=0, max=Math.max(...data)*1.05 || 1, stepX=(x1-x0)/Math.max(1,data.length-1);
+      ctx.fillStyle='#8b90a6'; ctx.font='12px -apple-system,Inter,sans-serif';
+      for(let i=0;i<=5;i++){{ const t=i/5, y=y0-(y0-y1)*t, val=min+(max-min)*t;
+        ctx.strokeStyle='rgba(255,255,255,.06)'; ctx.beginPath(); ctx.moveTo(x0,y); ctx.lineTo(x1,y); ctx.stroke();
+        const label = (isFinite(val)? Math.round(val).toLocaleString('ru-RU'): '0');
+        ctx.fillText(label,4,y+4);
+      }}
+      ctx.strokeStyle='#c5a15b'; ctx.lineWidth=2; ctx.beginPath();
+      data.forEach((v,i)=>{{ const val = isFinite(v)?v:0; const x=x0+i*stepX; const y=y0-(val-min)/(max-min)*(y0-y1); if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); }});
+      ctx.stroke();
+    }}
+
+    function exportCsv(){{
+      const rows=[...document.querySelectorAll('#table tbody tr')].map(tr=>[...tr.children].map(td=>td.textContent));
+      const header=['#','Период','Взнос, ₽','Проценты за период, ₽','Баланс, ₽'];
+      const blob=new Blob([[header.join(';')].concat(rows.map(r=>r.join(';'))).join('\\n')],{{type:'text/csv;charset=utf-8;'}});
+      const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='strategy_capital_calc.csv'; a.click(); URL.revokeObjectURL(url);
+    }}
+
+    document.getElementById('runBtn').addEventListener('click', simulate);
+    document.getElementById('exportCsvBtn').addEventListener('click', exportCsv);
+    simulate();
+  </script>
+</body>
+</html>
+"""
+
+folder = "/mnt/data/strategy_capital_ios_fix"
+os.makedirs(folder, exist_ok=True)
+index_path = os.path.join(folder, "index.html")
+with open(index_path, "w", encoding="utf-8") as f:
+    f.write(html)
+
+zip_path = "/mnt/data/strategy_capital_ios_fix.zip"
+with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
+    z.write(index_path, arcname="index.html")
+
+zip_path
